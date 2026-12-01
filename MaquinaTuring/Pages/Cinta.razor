@@ -1,5 +1,5 @@
 ﻿@page "/Cinta"
-
+@inject Formalizacion.DatosGuardados Datos
 <PageTitle>Cinta</PageTitle>
 
 <h1>Cinta</h1>
@@ -7,11 +7,29 @@
 <p role="status">Ingrese cadena a revisar:</p>
 
 <input type="text">
+<input type="button" value="Revisar" @onclick="RevisarCadena">
+<table class="table mt-3">
+    <thead>
+        <tr>
+            <th colspan="3" align="center">Archivo: @Datos.NombreArchivo</th>
+        </tr>
+        <tr>
+            <th align="center">Recorrido de la cinta</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr>
+            <td></td>
+            <td></td>
+        </tr>
+    </tbody>
+</table>
+
 
 @code {
     private int currentCount = 0;
 
-    private void IncrementCount()
+    private void RevisarCadena()
     {
         currentCount++;
     }

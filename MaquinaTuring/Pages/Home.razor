@@ -19,7 +19,7 @@
 <table class="table mt-3">
     <thead>
         <tr>
-            <th colspan="3" align="center">Archivo: @nombreArchivo</th>
+            <th colspan="3" align="center">Archivo: @Datos.NombreArchivo</th>
         </tr>
         <tr>
             <th align="center">TABLA EXTRAIDA DE DOCUMENTO ADJUNTO</th>
@@ -31,7 +31,7 @@
     </thead>
     <tbody>
         <tr>
-            <td><pre>@formalizacionTexto</pre></td>
+            <td><pre>@Datos.Alfabeto</pre></td>
             <td><pre>@Datos.Formulas</pre></td>
 
         </tr>
@@ -39,7 +39,7 @@
 </table>
 
 @code {
-    private string nombreArchivo = "";
+    public string nombreArchivo = "";
     private string formalizacionTexto = "";
     private string mensajeError = "";
 
@@ -59,7 +59,7 @@
             using var stream = archivo.OpenReadStream(5 * 1024 * 1024);
             using var reader = new StreamReader(stream);
             Datos.TextoArchivo = await reader.ReadToEndAsync();
-            nombreArchivo = archivo.Name;
+            Datos.NombreArchivo = archivo.Name;
 
             var lineasFormalizacion = new List<string>();
             var lineasFormulas = new List<string>();
@@ -80,7 +80,7 @@
                     string titulo = linea.Replace("###", "").Trim();
                     if (titulo != "")
                     {
-                        nombreArchivo = titulo;
+                        Datos.NombreArchivo = titulo;
                     }
                     continue;
                 }
@@ -102,8 +102,8 @@
                     lineasFormalizacion.Add(linea);
                 }
             }
-            // Unimos las líneas de formalización y fórmulas en un solo string para mostrarlas en la tabla
-            formalizacionTexto = string.Join("\n", lineasFormalizacion);
+            // Unimos las líneas de formalización y fórmulas en un solo string para mostrarlas en la table
+            Datos.Alfabeto = string.Join("\n", lineasFormalizacion);
             Datos.Formulas = string.Join("\n", lineasFormulas);
         }
         catch (Exception ex)
