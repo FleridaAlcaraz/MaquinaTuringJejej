@@ -1,0 +1,114 @@
+﻿@page "/"
+@using System.IO
+@using Microsoft.AspNetCore.Components.Forms
+@inject Formalizacion.DatosGuardados Datos
+
+<PageTitle>Maquina de Turing</PageTitle>
+
+<h1>Bienvenido, inserte su maquina de turing a probar.</h1>
+<label for="archivo">Selecciona un archivo (exclusivamente en txt):</label>
+<p>Debe de ser un archivo con el formato especifico de formalizacion de una maquina de turing de una cinta</p>
+
+<InputFile id="archivo" accept=".txt" OnChange="LeerArchivo" />
+
+@if (mensajeError != "")
+{
+    <p>@mensajeError</p>
+}
+
+<table class="table mt-3">
+    <thead>
+        <tr>
+            <th colspan="3" align="center">Archivo: @nombreArchivo</th>
+        </tr>
+        <tr>
+            <th align="center">TABLA EXTRAIDA DE DOCUMENTO ADJUNTO</th>
+        </tr>
+        <tr>
+            <th align="center">Formalizacion</th>
+            <th align="center">Formulas</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr>
+            <td><pre>@formalizacionTexto</pre></td>
+            <td><pre>@Datos.Formulas</pre></td>
+
+        </tr>
+    </tbody>
+</table>
+
+@code {
+    private string nombreArchivo = "";
+    private string formalizacionTexto = "";
+    private string mensajeError = "";
+
+    private async Task LeerArchivo(InputFileChangeEventArgs e)
+    {
+        mensajeError = "";
+        formalizacionTexto = "";
+        Datos.Alfabeto = "";
+        Datos.Formulas = "";
+
+        var archivo = e.File;
+        if (archivo is null) return;
+
+        try
+        {
+            // Limitar el tamaño del archivo a 5 MB
+            using var stream = archivo.OpenReadStream(5 * 1024 * 1024);
+            using var reader = new StreamReader(stream);
+            Datos.TextoArchivo = await reader.ReadToEndAsync();
+            nombreArchivo = archivo.Name;
+
+            var lineasFormalizacion = new List<string>();
+            var lineasFormulas = new List<string>();
+            // Separar el contenido del archivo en líneas y procesarlas
+            string[] lineas = Datos.TextoArchivo.Split('\n');
+            foreach (string lineaOriginal in lineas)
+            {
+                // Eliminar espacios en blanco al inicio y al final de la línea
+                string linea = lineaOriginal.Trim();
+                if (linea == "")
+                    continue;
+                // Procesar la línea según su contenido
+                //leemos el titulo del archivo
+                // Uso startsWith para verificar si la línea comienza con "###" y luego limpiamos el nombre del archivo de los caracteres "###"
+                if (linea.StartsWith("###"))
+                {
+                    // se limpia el nombre del archivo de los caracteres ### y se asigna a la variable nombreArchivo
+                    string titulo = linea.Replace("###", "").Trim();
+                    if (titulo != "")
+                    {
+                        nombreArchivo = titulo;
+                    }
+                    continue;
+                }
+                // Procesamos la linea donde debe de ir la formalizacion de la maquina de turing, es decir, el alfabeto y el conjunto de estados
+                // Se asume que la línea que contiene el alfabeto comienza con "Σ=" y la línea que contiene el conjunto de estados comienza con "T="
+                if (linea.StartsWith("Σ=") || linea.StartsWith("T="))
+                {
+                    Datos.Alfabeto = linea;
+                    lineasFormalizacion.Add(linea);
+                }
+                //ahora uno para la lectura de las formulas, es decir, las transiciones de la maquina de turing
+                // Se asume que la línea que contiene las transiciones comienza con "δ"
+                else if (linea.StartsWith("δ"))
+                {
+                    lineasFormulas.Add(linea);
+                }
+                else
+                {
+                    lineasFormalizacion.Add(linea);
+                }
+            }
+            // Unimos las líneas de formalización y fórmulas en un solo string para mostrarlas en la tabla
+            formalizacionTexto = string.Join("\n", lineasFormalizacion);
+            Datos.Formulas = string.Join("\n", lineasFormulas);
+        }
+        catch (Exception ex)
+        {
+            mensajeError = "Error al leer: " + ex.Message;
+        }
+    }
+}
