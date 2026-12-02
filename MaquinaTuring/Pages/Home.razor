@@ -2,6 +2,7 @@
 @using System.IO
 @using Microsoft.AspNetCore.Components.Forms
 @inject Formalizacion.DatosGuardados Datos
+@inject Formalizacion.MaquinaTuringFormalizacion formalizacion
 
 <PageTitle>Maquina de Turing</PageTitle>
 
@@ -33,8 +34,8 @@
         <tr>
             <td><pre>@Datos.Alfabeto</pre></td>
             <td><pre>@Datos.Formulas</pre></td>
-
         </tr>
+        <tr><td><pre>@formalizacion.ResumenDepuracion</pre></td></tr>
     </tbody>
 </table>
 
@@ -105,6 +106,8 @@
             // Unimos las líneas de formalización y fórmulas en un solo string para mostrarlas en la table
             Datos.Alfabeto = string.Join("\n", lineasFormalizacion);
             Datos.Formulas = string.Join("\n", lineasFormulas);
+
+            formalizacion.GuardarFormalizacion(Datos.Alfabeto, Datos.Formulas);
         }
         catch (Exception ex)
         {
