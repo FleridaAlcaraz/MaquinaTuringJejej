@@ -71,6 +71,7 @@ namespace Formalizacion
                     else if (linea.StartsWith("T=") || linea.StartsWith("Γ="))
                         T = ExtraerElementos(linea);
                     else if (linea.StartsWith("q0="))
+                    // extrae desde el 3 hasta el final y quita espacios
                         q0 = linea[3..].Trim();
                     else if (linea.StartsWith("B="))
                         B = linea[2..].Trim();
@@ -78,14 +79,6 @@ namespace Formalizacion
                         F = ExtraerElementos(linea);
                 }
             }
-            ResumenDepuracion = $"""
-            Q: {string.Join(", ", Q)}
-            E: {string.Join(", ", E)}
-            T: {string.Join(", ", T)}
-            q0: {q0}
-            B: {B}
-            F: {string.Join(", ", F)}
-            """;
 
         }
         private static List<string> ExtraerElementos(string linea)
