@@ -113,3 +113,38 @@ code {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
     text-align: start;
 }
+
+/* Botón Seleccionar archivo*/
+input[type="file"] {
+    display: inline-block;
+    margin: 0.75rem 0 1.25rem 0;
+    color: #264635;
+    font-size: 0.92rem;
+}
+
+    input[type="file"]::file-selector-button,
+    input[type="file"]::-webkit-file-upload-button {
+        margin-right: 0.75rem;
+        padding: 0.55rem 1.3rem;
+        border: 1px solid #144d33;
+        border-radius: 999px;
+        background: linear-gradient(135deg, #257a52 0%, #164f35 100%);
+        color: #f2fbf5;
+        font-weight: 600;
+        font-size: 0.92rem;
+        letter-spacing: 0.02em;
+        cursor: pointer;
+        box-shadow: 0 3px 10px rgba(10, 35, 23, 0.22);
+        transition: transform 0.15s ease, filter 0.2s ease, box-shadow 0.2s ease;
+    }
+
+        input[type="file"]::file-selector-button:hover,
+        input[type="file"]::-webkit-file-upload-button:hover {
+            filter: brightness(1.12);
+            box-shadow: 0 5px 14px rgba(37, 137, 90, 0.35);
+        }
+
+        input[type="file"]::file-selector-button:active,
+        input[type="file"]::-webkit-file-upload-button:active {
+            transform: scale(0.97);
+        }

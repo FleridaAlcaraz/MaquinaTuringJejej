@@ -52,6 +52,7 @@ main {
     }
 
     .sidebar {
+        background: linear-gradient(180deg, #0d2118 0%, #07130e 100%);
         width: 250px;
         height: 100vh;
         position: sticky;
