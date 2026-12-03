@@ -1,36 +1,83 @@
 ﻿@page "/Cinta"
+@using Formalizacion
 @inject Formalizacion.DatosGuardados Datos
+@inject Formalizacion.MaquinaTuringFormalizacion formalizacion
+
 <PageTitle>Cinta</PageTitle>
 
 <h1>Cinta</h1>
 
+@if (!formalizacion.EstaCargada)
+{
+    <p class="text-warning">Primero cargue una formalizacion valida en la pagina principal antes de revisar una cadena.</p>
+}
+
 <p role="status">Ingrese cadena a revisar:</p>
 
-<input type="text">
-<input type="button" value="Revisar" @onclick="RevisarCadena">
+<input type="text" @bind-value="cadenaEntrada" placeholder="Ejemplo: 10110001" />
+<input type="button" value="Revisar" @onclick="RevisarCadena" />
+
+@if (!string.IsNullOrWhiteSpace(mensajeEstado))
+{
+    <p class="mt-2">@mensajeEstado</p>
+}
+
 <table class="table mt-3">
     <thead>
         <tr>
             <th colspan="2" align="center">Archivo: @Datos.NombreArchivo</th>
         </tr>
         <tr>
-            <th align="center">Recorrido de la cinta</th>
+            <th colspan="2" align="center">Recorrido de la cinta</th>
+        </tr>
+        <tr>
+            <th>Cinta</th>
+            <th>Cabezal</th>
         </tr>
     </thead>
     <tbody>
         <tr>
-            <td></td>
-            <td></td>
+            <td>@cintaTexto</td>
+            <td>@cabezalTexto</td>
         </tr>
     </tbody>
 </table>
 
-
 @code {
-    private int currentCount = 0;
+    // Cadena ingresada por el usuario en la caja de texto.
+    private string cadenaEntrada = "";
 
+    // Mensaje mostrado tras validar o ejecutar la máquina de Turing.
+    private string mensajeEstado = "";
+
+    // Representación actual de la cinta y posición del cabezal.
+    private string cintaTexto = "";
+    private string cabezalTexto = "";
+
+    // Ejecuta la validación y el recorrido de la máquina al pulsar el botón Revisar.
     private void RevisarCadena()
     {
-        currentCount++;
+        mensajeEstado = "";
+        cintaTexto = "";
+        cabezalTexto = "";
+
+        if (!formalizacion.EstaCargada)
+        {
+            mensajeEstado = "Error: No hay una formalizacion cargada. Suba un archivo .txt valido en inicio.";
+            return;
+        }
+
+        // Crea la máquina con la cadena escrita por el usuario y ejecuta el recorrido.
+        var maquina = new MaquinaTuring(cadenaEntrada);
+        maquina.Progresar();
+
+        mensajeEstado = maquina.MensajeResultado;
+
+        // Evita acceder a un índice inválido si la cinta está vacía tras un error de entrada.
+        if (maquina.Cinta.Count > 0 && maquina.Cabezal >= 0 && maquina.Cabezal < maquina.Cinta.Count)
+        {
+            cintaTexto = string.Join(" ", maquina.Cinta);
+            cabezalTexto = $"Posicion {maquina.Cabezal} (Simbolo: '{maquina.Cinta[maquina.Cabezal]}')";
+        }
     }
 }

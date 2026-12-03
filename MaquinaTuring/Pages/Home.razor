@@ -12,9 +12,9 @@
 
 <InputFile id="archivo" accept=".txt" OnChange="LeerArchivo" />
 
-@if (mensajeError != "")
+@if (!string.IsNullOrWhiteSpace(mensajeError))
 {
-    <p>@mensajeError</p>
+    <p class="text-danger mt-2">@mensajeError</p>
 }
 
 <table class="table mt-3">
@@ -35,78 +35,60 @@
             <td><pre>@Datos.Alfabeto</pre></td>
             <td><pre>@Datos.Formulas</pre></td>
         </tr>
-        <tr><td><pre>@formalizacion.ResumenDepuracion</pre></td></tr>
+        <tr><td colspan="2"><pre>@formalizacion.ResumenDepuracion</pre></td></tr>
     </tbody>
 </table>
 
 @code {
-    public string nombreArchivo = "";
-    private string formalizacionTexto = "";
     private string mensajeError = "";
+
+    private record ValidacionResultado(
+        bool EsValido,
+        string Error,
+        List<string> LineasFormalizacion,
+        List<string> LineasFormulas
+    );
 
     private async Task LeerArchivo(InputFileChangeEventArgs e)
     {
         mensajeError = "";
-        formalizacionTexto = "";
-        Datos.Alfabeto = "";
-        Datos.Formulas = "";
 
         var archivo = e.File;
         if (archivo is null) return;
 
+        // Verifica que el archivo tenga extensión .txt.
+        if (!Path.GetExtension(archivo.Name).Equals(".txt", StringComparison.OrdinalIgnoreCase))
+        {
+            mensajeError = $"Error: El archivo '{archivo.Name}' debe tener extension .txt.";
+            return;
+        }
+
         try
         {
-            // Limitar el tamaño del archivo a 5 MB
+            // Limita la lectura a un máximo de 5 MB.
             using var stream = archivo.OpenReadStream(5 * 1024 * 1024);
             using var reader = new StreamReader(stream);
-            Datos.TextoArchivo = await reader.ReadToEndAsync();
-            Datos.NombreArchivo = archivo.Name;
+            string contenido = await reader.ReadToEndAsync();
 
-            var lineasFormalizacion = new List<string>();
-            var lineasFormulas = new List<string>();
-            // Separar el contenido del archivo en líneas y procesarlas
-            string[] lineas = Datos.TextoArchivo.Split('\n');
-            foreach (string lineaOriginal in lineas)
+            if (string.IsNullOrWhiteSpace(contenido))
             {
-                // Eliminar espacios en blanco al inicio y al final de la línea
-                string linea = lineaOriginal.Trim();
-                if (linea == "")
-                    continue;
-                // Procesar la línea según su contenido
-                //leemos el titulo del archivo
-                // Uso startsWith para verificar si la línea comienza con "###" y luego limpiamos el nombre del archivo de los caracteres "###"
-                if (linea.StartsWith("###"))
-                {
-                    // se limpia el nombre del archivo de los caracteres ### y se asigna a la variable nombreArchivo
-                    string titulo = linea.Replace("###", "").Trim();
-                    if (titulo != "")
-                    {
-                        Datos.NombreArchivo = titulo;
-                    }
-                    continue;
-                }
-                // Procesamos la linea donde debe de ir la formalizacion de la maquina de turing, es decir, el alfabeto y el conjunto de estados
-                // Se asume que la línea que contiene el alfabeto comienza con "Σ=" y la línea que contiene el conjunto de estados comienza con "T="
-                if (linea.StartsWith("Σ=") || linea.StartsWith("T="))
-                {
-                    Datos.Alfabeto = linea;
-                    lineasFormalizacion.Add(linea);
-                }
-                //ahora uno para la lectura de las formulas, es decir, las transiciones de la maquina de turing
-                // Se asume que la línea que contiene las transiciones comienza con "δ"
-                else if (linea.StartsWith("δ"))
-                {
-                    lineasFormulas.Add(linea);
-                }
-                else
-                {
-                    lineasFormalizacion.Add(linea);
-                }
+                mensajeError = "Error: El archivo esta vacio.";
+                return;
             }
-            // Unimos las líneas de formalización y fórmulas en un solo string para mostrarlas en la table
-            Datos.Alfabeto = string.Join("\n", lineasFormalizacion);
-            Console.WriteLine(Datos.Alfabeto);
-            Datos.Formulas = string.Join("\n", lineasFormulas);
+
+            // Valida en cascada antes de modificar Datos o formalizacion.
+            var validacion = ValidarContenidoEnCascada(contenido);
+            if (!validacion.EsValido)
+            {
+                mensajeError = validacion.Error;
+                return;
+            }
+
+            // Guarda los datos solo cuando todas las validaciones son correctas.
+            Datos.TextoArchivo = contenido;
+            Datos.NombreArchivo = archivo.Name;
+            Datos.Alfabeto = string.Join("\n", validacion.LineasFormalizacion);
+            Datos.Formulas = string.Join("\n", validacion.LineasFormulas);
 
             formalizacion.GuardarFormalizacion(Datos.Alfabeto, Datos.Formulas);
         }
@@ -114,5 +96,244 @@
         {
             mensajeError = "Error al leer: " + ex.Message;
         }
+    }
+
+    private ValidacionResultado ValidarContenidoEnCascada(string contenido)
+    {
+        var lineasFormalizacion = new List<string>();
+        var lineasFormulas = new List<string>();
+        var estadosEnTransiciones = new List<(int numLinea, string lineaOriginal, string estadoActual, string estadoSiguiente)>();
+
+        List<string>? q = null;
+        List<string>? sigma = null;
+        List<string>? t = null;
+        string? q0 = null;
+        string? blanco = null;
+        List<string>? f = null;
+
+        string[] lineas = contenido.Split(["\r\n", "\n"], StringSplitOptions.None);
+
+        for (int i = 0; i < lineas.Length; i++)
+        {
+            int numLinea = i + 1;
+            string lineaOriginal = lineas[i];
+            string linea = lineaOriginal.Trim();
+
+            if (string.IsNullOrWhiteSpace(linea))
+                continue;
+
+            // Segmento 0: comentarios cerrados con ### en una sola línea.
+            if (linea.StartsWith("###"))
+            {
+                if (!linea.EndsWith("###") || linea.Length <= 6)
+                {
+                    return Fallo(numLinea, lineaOriginal, "El comentario debe abrir y cerrar con ### en la misma linea y no estar vacio.");
+                }
+
+                string textoComentario = linea[3..^3].Trim();
+                if (string.IsNullOrEmpty(textoComentario))
+                {
+                    return Fallo(numLinea, lineaOriginal, "El comentario entre ### no puede estar vacio.");
+                }
+
+                // Ignora el comentario válido y continúa con la siguiente línea.
+                continue;
+            }
+
+            // Segmento 1: conjunto de estados Q.
+            if (linea.StartsWith("Q="))
+            {
+                if (!TryParseConjunto(linea, out var itemsQ))
+                    return Fallo(numLinea, lineaOriginal, "Formato invalido en Q.");
+
+                if (itemsQ.Count == 0)
+                    return Fallo(numLinea, lineaOriginal, "Q no puede ser un conjunto vacio.");
+
+                if (itemsQ.Distinct().Count() != itemsQ.Count)
+                    return Fallo(numLinea, lineaOriginal, "Los elementos de Q no deben repetirse.");
+
+                q = itemsQ;
+                lineasFormalizacion.Add(linea);
+            }
+            // Segmento 2: alfabeto de entrada Σ o E.
+            else if (linea.StartsWith("Σ=") || linea.StartsWith("E="))
+            {
+                if (!TryParseConjunto(linea, out var itemsSigma))
+                    return Fallo(numLinea, lineaOriginal, "Formato invalido en Σ.");
+
+                if (itemsSigma.Any(x => x.Length != 1))
+                    return Fallo(numLinea, lineaOriginal, "Los elementos de Σ deben ser un solo caracter (char).");
+
+                sigma = itemsSigma;
+                lineasFormalizacion.Add(linea);
+            }
+            // Segmento 3: alfabeto de cinta T o Γ.
+            else if (linea.StartsWith("T=") || linea.StartsWith("Γ="))
+            {
+                if (!TryParseConjunto(linea, out var itemsT))
+                    return Fallo(numLinea, lineaOriginal, "Formato invalido en T.");
+
+                if (itemsT.Any(x => x.Length != 1))
+                    return Fallo(numLinea, lineaOriginal, "Los elementos de T deben ser un solo caracter (char).");
+
+                t = itemsT;
+                lineasFormalizacion.Add(linea);
+            }
+            // Segmento 4: estado inicial q0.
+            else if (linea.StartsWith("q0="))
+            {
+                string valorQ0 = linea[3..].Trim();
+                if (string.IsNullOrWhiteSpace(valorQ0) || valorQ0.Contains(','))
+                    return Fallo(numLinea, lineaOriginal, "q0 debe tener obligatoriamente un unico estado.");
+
+                q0 = valorQ0;
+                lineasFormalizacion.Add(linea);
+            }
+            // Segmento 5: símbolo blanco B.
+            else if (linea.StartsWith("B="))
+            {
+                string valorB = linea[2..].Trim();
+                if (valorB.Length != 1)
+                    return Fallo(numLinea, lineaOriginal, "B debe ser obligatoriamente un unico caracter (char).");
+
+                blanco = valorB;
+                lineasFormalizacion.Add(linea);
+            }
+            // Segmento 6: estados finales F.
+            else if (linea.StartsWith("F="))
+            {
+                if (!TryParseConjunto(linea, out var itemsF))
+                    return Fallo(numLinea, lineaOriginal, "Formato invalido en F.");
+
+                if (itemsF.Count == 0)
+                    return Fallo(numLinea, lineaOriginal, "F debe contener al menos un estado.");
+
+                f = itemsF;
+                lineasFormalizacion.Add(linea);
+            }
+            // Segmento 7: transiciones δ.
+            else if (linea.StartsWith("δ"))
+            {
+                if (!TryParseTransicionBasica(linea, out var estadoActual, out var estadoSiguiente))
+                    return Fallo(numLinea, lineaOriginal, "Formato de transicion δ invalido. Use δ (qA,a)=(qB,b,R|L|S).");
+
+                estadosEnTransiciones.Add((numLinea, lineaOriginal, estadoActual, estadoSiguiente));
+                lineasFormulas.Add(linea);
+            }
+            else
+            {
+                return Fallo(numLinea, lineaOriginal, "Linea no reconocida dentro de la formalizacion.");
+            }
+        }
+
+        // Verifica reglas obligatorias y relaciones entre conjuntos.
+        if (q is null)
+            return new ValidacionResultado(false, "Error de validacion: falta la definicion de Q.", [], []);
+
+        if (sigma is null)
+            return new ValidacionResultado(false, "Error de validacion: falta la definicion de Σ.", [], []);
+
+        if (t is null)
+            return new ValidacionResultado(false, "Error de validacion: falta la definicion de T.", [], []);
+
+        if (string.IsNullOrWhiteSpace(q0))
+            return new ValidacionResultado(false, "Error de validacion: falta la definicion de q0.", [], []);
+
+        if (!q.Contains(q0))
+            return new ValidacionResultado(false, $"Error de validacion: el estado inicial q0 ('{q0}') no pertenece a Q.", [], []);
+
+        if (string.IsNullOrEmpty(blanco))
+            return new ValidacionResultado(false, "Error de validacion: falta la definicion de B.", [], []);
+
+        if (sigma.Contains(blanco) || t.Contains(blanco))
+            return new ValidacionResultado(false, $"Error de validacion: el simbolo blanco B ('{blanco}') no puede pertenecer a Σ ni a T.", [], []);
+
+        if (f is null || f.Any(estadoFinal => !q.Contains(estadoFinal)))
+            return new ValidacionResultado(false, "Error de validacion: F debe existir y todos sus estados deben pertenecer a Q.", [], []);
+
+        // Comprueba que cada estado usado en las transiciones exista en Q.
+        foreach (var tr in estadosEnTransiciones)
+        {
+            if (!q.Contains(tr.estadoActual))
+                return Fallo(tr.numLinea, tr.lineaOriginal, $"El estado actual '{tr.estadoActual}' en δ no existe en Q.");
+
+            if (!q.Contains(tr.estadoSiguiente))
+                return Fallo(tr.numLinea, tr.lineaOriginal, $"El estado siguiente '{tr.estadoSiguiente}' en δ no existe en Q.");
+        }
+
+        if (lineasFormulas.Count == 0)
+            return new ValidacionResultado(false, "Error de validacion: debe existir al menos una transicion δ.", [], []);
+
+        return new ValidacionResultado(true, "", lineasFormalizacion, lineasFormulas);
+    }
+
+    // Extrae los elementos separados por coma dentro de llaves {...}.
+    private static bool TryParseConjunto(string linea, out List<string> elementos)
+    {
+        elementos = [];
+        var partes = linea.Split('=', 2);
+        if (partes.Length < 2) return false;
+
+        string contenidoLlaves = partes[1].Trim();
+        if (!contenidoLlaves.StartsWith('{') || !contenidoLlaves.EndsWith('}'))
+            return false;
+
+        string interior = contenidoLlaves[1..^1].Trim();
+        if (string.IsNullOrEmpty(interior))
+            return true;
+
+        foreach (string item in interior.Split(','))
+        {
+            string limpio = item.Trim();
+            if (string.IsNullOrEmpty(limpio))
+                return false;
+
+            elementos.Add(limpio);
+        }
+
+        return true;
+    }
+
+    // Valida la estructura básica de una transición δ y obtiene sus estados origen y destino.
+    private static bool TryParseTransicionBasica(string linea, out string estadoActual, out string estadoSiguiente)
+    {
+        estadoActual = "";
+        estadoSiguiente = "";
+
+        string sinDelta = linea.Length > 1 ? linea[1..].Trim() : "";
+        string compacta = sinDelta.Replace(" ", "");
+
+        var partes = compacta.Split('=', 2);
+        if (partes.Length != 2) return false;
+
+        string izq = partes[0];
+        string der = partes[1];
+
+        if (!izq.StartsWith('(') || !izq.EndsWith(')')) return false;
+        if (!der.StartsWith('(') || !der.EndsWith(')')) return false;
+
+        string[] elemIzq = izq[1..^1].Split(',');
+        string[] elemDer = der[1..^1].Split(',');
+
+        if (elemIzq.Length != 2 || elemDer.Length != 3) return false;
+        if (elemIzq.Any(string.IsNullOrWhiteSpace) || elemDer.Any(string.IsNullOrWhiteSpace)) return false;
+
+        string dir = elemDer[2].Trim();
+        if (dir is not ("R" or "L" or "S")) return false;
+
+        estadoActual = elemIzq[0].Trim();
+        estadoSiguiente = elemDer[0].Trim();
+        return true;
+    }
+
+    // Construye un mensaje de error uniforme con número y texto de línea.
+    private static ValidacionResultado Fallo(int numLinea, string lineaOriginal, string motivo)
+    {
+        return new ValidacionResultado(
+            false,
+            $"Error en linea {numLinea} [{lineaOriginal.Trim()}]: {motivo}",
+            [],
+            []
+        );
     }
 }

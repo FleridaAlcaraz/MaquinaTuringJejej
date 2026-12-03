@@ -1,119 +1,179 @@
+using System;
+using System.Collections.Generic;
+
 namespace Formalizacion;
 
- public class MaquinaTuring { // Clase que maneja la lógica del recorrido de toda la máquina de turing, con su cinta incluída.
-    public TransicionMT transicionActual = new TransicionMT(); // Transición actual para saber a dónde debe desplazarse.
+// Clase que maneja la lógica del recorrido de toda la máquina de turing, con su cinta incluída.
+ public class MaquinaTuring 
+ {
+     // Límite máximo de transiciones permitido para evitar ciclos infinitos.
+     public const ushort LimiteTransiciones = 65535; 
+     // Transición actual para saber a dónde debe desplazarse.
+     public TransicionMT transicionActual = new TransicionMT();
+     // Cinta de símbolos de la máquina de Turing.
+     public List<char> Cinta = new List<char>();
+     // Posición actual del cabezal sobre la cinta.
+     public int Cabezal = 0;
+     // Cantidad de transiciones ejecutadas en el recorrido actual.
+     public ushort TransicionesEjecutadas { get; private set; } = 0;
+     // Indica si la cadena de entrada pasó la validación inicial.
+     public bool EntradaValida { get; private set; } = false;
+     // Indica si la máquina terminó en un estado de aceptación.
+     public bool Aceptada { get; private set; } = false;
+     // Indica si se detuvo por alcanzar el límite de transiciones.
+     public bool LimiteAlcanzado { get; private set; } = false;
+     // Mensaje de estado o resultado listo para mostrarse en la interfaz.
+     public string MensajeResultado { get; private set; } = "";
+     // Carácter blanco convertido desde la formalización.
+     private char simboloBlanco;
+     
+     // Inicializa la cinta y valida la entrada contra el alfabeto E.
+     public MaquinaTuring(string entrada) { // Constructor de la clase. Se manda a llamar cuando la clase es instancia en un objeto, puede verse como un "inicializador".
+         
+         // Verifica que exista un carácter blanco válido en la formalización.
+         if (string.IsNullOrEmpty(MaquinaTuringFormalizacion.B) || MaquinaTuringFormalizacion.B.Length != 1)
+         {
+             MensajeResultado = "Error: El caracter blanco B no esta definido correctamente en la formalizacion.";
+             return;
+         }
 
-    public List<char> Cinta = new List<char>();
-    public int Cabezal = 0;
-    private string input = "10110001"; // Reemplazar por el input en la caja de texto de la interfaz gráfica.
+         // Verifica que exista un estado inicial válido.
+         if (string.IsNullOrWhiteSpace(MaquinaTuringFormalizacion.q0))
+         {
+             MensajeResultado = "Error: El estado inicial q0 no esta definido en la formalizacion.";
+             return;
+         }
+         simboloBlanco = MaquinaTuringFormalizacion.B[0];
+         transicionActual.EstadoActual = MaquinaTuringFormalizacion.q0;
+         Cabezal = 0;
+         Cinta.Clear();
 
-    // TODO: Instanciar la máquina de turing y ejecutar su lógica ( Progresar() ) cuando se pulse el botón en la sección de ingresar entrada.
-    // TODO: Eliminar las líneas de código "etiquetadas" con <debug> y reemplazar por mensajes en alguna sección de la interfaz los "etiquetados" con <mensaje>
-    // TODO: Agregar el seguimiento de la cinta y su cabezal en la interfaz gráfica (se puede apoyar del código que dejé yo (Milton) el cual funciona en ciclos, así se evita almacenar un "historial").
-    public MaquinaTuring() { // Constructor de la clase. Se manda a llamar cuando la clase es instancia en un objeto, puede verse como un "inicializador".
-        // <debug>
-            Console.WriteLine("-----> MÁQUINA DE TURING <-----");
-            Console.WriteLine("Caracteres de la cinta:");
-        // </debug>
-        transicionActual.EstadoActual = MaquinaTuringFormalizacion.q0;
-        
-        foreach (char c in input) {
-            if (!MaquinaTuringFormalizacion.E.Contains(c.ToString())) {
-                // <mensaje>
-                    Console.WriteLine("ENTRADA CON CARACTERES INEXISTENTES EN LA MÁQUINA DE TURING");
-                // </mensaje>
+        string textoEntrada = entrada ?? "";
+
+        // Valida cada carácter de la cadena de entrada frente al alfabeto E.
+        foreach (char c in textoEntrada)
+        {
+            if (!MaquinaTuringFormalizacion.E.Contains(c.ToString()))
+            {
+                MensajeResultado = $"ENTRADA CON CARACTERES INEXISTENTES EN LA MAQUINA DE TURING ('{c}').";
                 return;
             }
+
             Cinta.Add(c);
-            // <debug>
-                Console.Write(c);
-            // </debug>
         }
-        Console.WriteLine();
-        transicionActual.SimboloEntrada = Cinta[0].ToString();
+
+        // Si la entrada viene vacía, inicia la cinta con un símbolo blanco.
+        if (Cinta.Count == 0)
+        {
+            Cinta.Add(simboloBlanco);
+        }
+
+        transicionActual.SimboloEntrada = Cinta[Cabezal].ToString();
+        EntradaValida = true;
     }
 
-    public int DireccionANum(string dir) {
-        switch (dir) {
+    // Convierte la dirección de movimiento a un desplazamiento numérico del cabezal.
+    public int DireccionANum(string dir)
+    {
+        switch (dir)
+        {
             case "R":
                 return 1;
             case "L":
                 return -1;
             case "S":
                 return 0;
+            default:
+                return 0;
         }
-        return 0;
     }
 
-    public async Task Progresar() {
-        bool sigue; // Identifica que la última entrada tuviera una ruta válida.
-        while (true) {
+    // Ejecuta el recorrido de la máquina hasta aceptar, rechazar o alcanzar el límite.
+    public void Progresar()
+    {
+        if (!EntradaValida)
+            return;
+
+        TransicionesEjecutadas = 0;
+        Aceptada = false;
+        LimiteAlcanzado = false;
+
+        bool sigue;
+
+        while (true)
+        {
             sigue = false;
-            foreach (TransicionMT transicionFormal in MaquinaTuringFormalizacion.Transiciones) {
+            transicionActual.SimboloEntrada = Cinta[Cabezal].ToString();
+
+            foreach (TransicionMT transicionFormal in MaquinaTuringFormalizacion.Transiciones)
+            {
+                // Ignora transiciones que no coincidan con el estado o símbolo actual.
                 if (transicionActual.EstadoActual != transicionFormal.EstadoActual)
-                    continue; // Si el estado actual no coincide, ignóralo.
+                    continue;
+
                 if (Cinta[Cabezal].ToString() != transicionFormal.SimboloEntrada)
-                    continue; // Si el símbolo de entrada no es el esperado, ignóralo.
-                
-                // <debug>
-                    Console.WriteLine("Cabezal: " + Cabezal);
-                    Console.WriteLine(Cinta[Cabezal].ToString());
-                    Console.WriteLine(transicionFormal.SimboloEntrada);
-                // </debug>
-           
+                    continue;
+
+                // Detiene el recorrido si ya se alcanzó el límite máximo de transiciones.
+                if (TransicionesEjecutadas >= LimiteTransiciones)
+                {
+                    LimiteAlcanzado = true;
+                    MensajeResultado = $"Se alcanzo el limite maximo de {LimiteTransiciones} transiciones sin finalizar.";
+                    return;
+                }
+
                 sigue = true;
-                // Este flujo se ejecuta cuando se da con la transición correcta
-                // (por ejemplo, estar en q0 y recibir un 1 de entrada, se busca la transición que corresponda a eso).
-                
-                // <debug>
-                    Console.WriteLine("Estado Actual: " + transicionActual.EstadoActual);
-                    Console.WriteLine("Estado Siguiente: " + transicionFormal.EstadoSiguiente);
-                // </debug>
-                
+                TransicionesEjecutadas++;
+
+                // Actualiza el estado actual, escribe en la cinta y mueve el cabezal.
                 transicionActual.EstadoActual = transicionFormal.EstadoSiguiente;
-                
-                EscribirCinta(Cabezal, transicionFormal.SimboloCinta); // Se escribe en la cinta el símbolo indicado.
+                EscribirCinta(Cabezal, transicionFormal.SimboloCinta);
                 MoverCabezal(transicionFormal.MoverA);
-                
+
                 break;
             }
 
-            if (!sigue && MaquinaTuringFormalizacion.F.Contains(transicionActual.EstadoActual)) {
-                // <mensaje>
-                    Console.WriteLine("TODOBIEN!!!!!!!!!!!!!!");
-                // </mensaje>
+            // Si no hay más transiciones aplicables, evalúa si quedó en un estado final.
+            if (!sigue)
+            {
+                if (MaquinaTuringFormalizacion.F.Contains(transicionActual.EstadoActual))
+                {
+                    Aceptada = true;
+                    MensajeResultado = $"Cadena aceptada en el estado '{transicionActual.EstadoActual}' tras {TransicionesEjecutadas} transiciones.";
+                }
+                else
+                {
+                    Aceptada = false;
+                    MensajeResultado = $"Cadena rechazada o detenida sin transicion valida en el estado '{transicionActual.EstadoActual}'.";
+                }
+
                 return;
-            } else if (!sigue) {
-                break;
             }
-            
         }
-        // <mensaje>
-            Console.WriteLine("¡¡¡¡¡¡¡¡¡¡¡¡¡TODOMAL");
-        // </mensaje>
     }
-    
-    public void MoverCabezal(string dir){
-        Cabezal += DireccionANum(dir); // Se mueve el cabezal a la dirección que indica la transición.
-        if (Cabezal < 0) {
-            Cabezal = 0;
-            Cinta.Insert(Cabezal, MaquinaTuringFormalizacion.B.ToCharArray()[0]); // Agrega el símbolo de cinta a la izquierda.
-            
-        } else if (Cabezal >= Cinta.Count) {
 
-            Cinta.Add(MaquinaTuringFormalizacion.B.ToCharArray()[0]); // Agrega el símbolo de cinta a la derecha.
+    // Mueve el cabezal y agrega símbolos blancos si se llega a un extremo de la cinta.
+    public void MoverCabezal(string dir)
+    {
+        Cabezal += DireccionANum(dir);
+
+        if (Cabezal < 0)
+        {
+            Cabezal = 0;
+            Cinta.Insert(0, simboloBlanco);
+        }
+        else if (Cabezal >= Cinta.Count)
+        {
+            Cinta.Add(simboloBlanco);
         }
     }
-    
-    public void EscribirCinta(int pos, string caracter) {
-        Cinta[pos] = caracter.ToCharArray()[0]; // Sobreescribe el símbolo de cinta en la casilla marcada por el cabezal.
-        
-        // <debug>
-            Console.WriteLine("Caracteres de la cinta:");
-            foreach (char c in Cinta) {
-                Console.Write(c);
-            }
-            Console.WriteLine();
-        // </debug>
+
+    // Sobrescribe el carácter de la cinta en la posición indicada.
+    public void EscribirCinta(int pos, string caracter)
+    {
+        if (pos < 0 || pos >= Cinta.Count || string.IsNullOrEmpty(caracter))
+            return;
+
+        Cinta[pos] = caracter[0];
     }
 }
