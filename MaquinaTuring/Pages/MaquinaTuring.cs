@@ -26,6 +26,8 @@ namespace Formalizacion;
      public string MensajeResultado { get; private set; } = "";
      // Carácter blanco convertido desde la formalización.
      private char simboloBlanco;
+     // Guarda el registro de cada iteración realizada sobre la cinta.
+     public List<string> HistorialPasos { get; private set; } = new List<string>();
      
      // Inicializa la cinta y valida la entrada contra el alfabeto E.
      public MaquinaTuring(string entrada) { // Constructor de la clase. Se manda a llamar cuando la clase es instancia en un objeto, puede verse como un "inicializador".
@@ -94,9 +96,13 @@ namespace Formalizacion;
         if (!EntradaValida)
             return;
 
+        HistorialPasos.Clear();
         TransicionesEjecutadas = 0;
         Aceptada = false;
         LimiteAlcanzado = false;
+
+        // Registra la configuración inicial antes de la primera transición.
+        HistorialPasos.Add($"Paso 0 | Estado: {transicionActual.EstadoActual} | Cinta: {FormatearCintaConCabezal()}");
 
         bool sigue;
 
@@ -125,10 +131,13 @@ namespace Formalizacion;
                 sigue = true;
                 TransicionesEjecutadas++;
 
-                // Actualiza el estado actual, escribe en la cinta y mueve el cabezal.
+                // Aplica la transición: cambia estado, escribe en la cinta y mueve el cabezal.
                 transicionActual.EstadoActual = transicionFormal.EstadoSiguiente;
                 EscribirCinta(Cabezal, transicionFormal.SimboloCinta);
                 MoverCabezal(transicionFormal.MoverA);
+
+                // Registra la cinta y el cabezal ya actualizados tras el paso.
+                HistorialPasos.Add($"Paso {TransicionesEjecutadas} | Estado: {transicionActual.EstadoActual} | Cinta: {FormatearCintaConCabezal()}");
 
                 break;
             }
@@ -175,5 +184,25 @@ namespace Formalizacion;
             return;
 
         Cinta[pos] = caracter[0];
+    }
+    
+    // Construye una representación de la cinta marcando la posición del cabezal con [X].
+    private string FormatearCintaConCabezal()
+    {
+        var celdas = new List<string>(Cinta.Count);
+
+        for (int i = 0; i < Cinta.Count; i++)
+        {
+            if (i == Cabezal)
+            {
+                celdas.Add($"[{Cinta[i]}]");
+            }
+            else
+            {
+                celdas.Add(Cinta[i].ToString());
+            }
+        }
+
+        return string.Join(" ", celdas);
     }
 }

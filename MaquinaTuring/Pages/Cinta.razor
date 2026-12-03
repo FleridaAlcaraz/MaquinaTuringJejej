@@ -24,22 +24,30 @@
 
 <table class="table mt-3">
     <thead>
+    <tr>
+        <th class="text-center">Archivo: @Datos.NombreArchivo</th>
+    </tr>
+    @if (!string.IsNullOrWhiteSpace(Datos.Comentarios))
+    {
         <tr>
-            <th colspan="2" align="center">Archivo: @Datos.NombreArchivo</th>
+            <th class="text-center">Comentarios</th>
         </tr>
         <tr>
-            <th colspan="2" align="center">Recorrido de la cinta</th>
+            <td class="text-center">
+                <pre class="d-inline-block text-start mb-0">@Datos.Comentarios</pre>
+            </td>
         </tr>
-        <tr>
-            <th>Cinta</th>
-            <th>Cabezal</th>
-        </tr>
+    }
+    <tr>
+        <th class="text-center">Transiciones de Cinta</th>
+    </tr>
     </thead>
     <tbody>
-        <tr>
-            <td>@cintaTexto</td>
-            <td>@cabezalTexto</td>
-        </tr>
+    <tr>
+        <td class="text-center">
+            <pre class="d-inline-block text-start mb-0">@cintaTexto</pre>
+        </td>
+    </tr>
     </tbody>
 </table>
 
@@ -50,16 +58,14 @@
     // Mensaje mostrado tras validar o ejecutar la máquina de Turing.
     private string mensajeEstado = "";
 
-    // Representación actual de la cinta y posición del cabezal.
+    // Guarda el historial de iteraciones (o la cinta final).
     private string cintaTexto = "";
-    private string cabezalTexto = "";
 
     // Ejecuta la validación y el recorrido de la máquina al pulsar el botón Revisar.
     private void RevisarCadena()
     {
         mensajeEstado = "";
         cintaTexto = "";
-        cabezalTexto = "";
 
         if (!formalizacion.EstaCargada)
         {
@@ -73,11 +79,14 @@
 
         mensajeEstado = maquina.MensajeResultado;
 
-        // Evita acceder a un índice inválido si la cinta está vacía tras un error de entrada.
-        if (maquina.Cinta.Count > 0 && maquina.Cabezal >= 0 && maquina.Cabezal < maquina.Cinta.Count)
+        // Guarda cada iteración grabada en cintaTexto para mostrarla línea por línea.
+        if (maquina.HistorialPasos.Count > 0)
+        {
+            cintaTexto = string.Join("\n", maquina.HistorialPasos);
+        }
+        else if (maquina.Cinta.Count > 0)
         {
             cintaTexto = string.Join(" ", maquina.Cinta);
-            cabezalTexto = $"Posicion {maquina.Cabezal} (Simbolo: '{maquina.Cinta[maquina.Cabezal]}')";
         }
     }
 }

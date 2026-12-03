@@ -46,7 +46,8 @@
         bool EsValido,
         string Error,
         List<string> LineasFormalizacion,
-        List<string> LineasFormulas
+        List<string> LineasFormulas,
+        List<string> Comentarios
     );
 
     private async Task LeerArchivo(InputFileChangeEventArgs e)
@@ -89,6 +90,7 @@
             Datos.NombreArchivo = archivo.Name;
             Datos.Alfabeto = string.Join("\n", validacion.LineasFormalizacion);
             Datos.Formulas = string.Join("\n", validacion.LineasFormulas);
+            Datos.Comentarios = string.Join("\n", validacion.Comentarios);
 
             formalizacion.GuardarFormalizacion(Datos.Alfabeto, Datos.Formulas);
         }
@@ -100,10 +102,11 @@
 
     private ValidacionResultado ValidarContenidoEnCascada(string contenido)
     {
+        var comentarios = new List<string>();
         var lineasFormalizacion = new List<string>();
         var lineasFormulas = new List<string>();
         var estadosEnTransiciones = new List<(int numLinea, string lineaOriginal, string estadoActual, string estadoSiguiente)>();
-
+        
         List<string>? q = null;
         List<string>? sigma = null;
         List<string>? t = null;
@@ -135,6 +138,8 @@
                 {
                     return Fallo(numLinea, lineaOriginal, "El comentario entre ### no puede estar vacio.");
                 }
+                
+                comentarios.Add(textoComentario);
 
                 // Ignora el comentario válido y continúa con la siguiente línea.
                 continue;
@@ -228,28 +233,28 @@
 
         // Verifica reglas obligatorias y relaciones entre conjuntos.
         if (q is null)
-            return new ValidacionResultado(false, "Error de validacion: falta la definicion de Q.", [], []);
+            return new ValidacionResultado(false, "Error de validacion: falta la definicion de Q.", [], [], []);
 
         if (sigma is null)
-            return new ValidacionResultado(false, "Error de validacion: falta la definicion de Σ.", [], []);
+            return new ValidacionResultado(false, "Error de validacion: falta la definicion de Σ.", [], [], []);
 
         if (t is null)
-            return new ValidacionResultado(false, "Error de validacion: falta la definicion de T.", [], []);
+            return new ValidacionResultado(false, "Error de validacion: falta la definicion de T.", [], [], []);
 
         if (string.IsNullOrWhiteSpace(q0))
-            return new ValidacionResultado(false, "Error de validacion: falta la definicion de q0.", [], []);
+            return new ValidacionResultado(false, "Error de validacion: falta la definicion de q0.", [], [], []);
 
         if (!q.Contains(q0))
-            return new ValidacionResultado(false, $"Error de validacion: el estado inicial q0 ('{q0}') no pertenece a Q.", [], []);
+            return new ValidacionResultado(false, $"Error de validacion: el estado inicial q0 ('{q0}') no pertenece a Q.", [], [], []);
 
         if (string.IsNullOrEmpty(blanco))
-            return new ValidacionResultado(false, "Error de validacion: falta la definicion de B.", [], []);
+            return new ValidacionResultado(false, "Error de validacion: falta la definicion de B.", [], [], []);
 
         if (sigma.Contains(blanco) || t.Contains(blanco))
-            return new ValidacionResultado(false, $"Error de validacion: el simbolo blanco B ('{blanco}') no puede pertenecer a Σ ni a T.", [], []);
+            return new ValidacionResultado(false, $"Error de validacion: el simbolo blanco B ('{blanco}') no puede pertenecer a Σ ni a T.", [], [], []);
 
         if (f is null || f.Any(estadoFinal => !q.Contains(estadoFinal)))
-            return new ValidacionResultado(false, "Error de validacion: F debe existir y todos sus estados deben pertenecer a Q.", [], []);
+            return new ValidacionResultado(false, "Error de validacion: F debe existir y todos sus estados deben pertenecer a Q.", [], [], []);
 
         // Comprueba que cada estado usado en las transiciones exista en Q.
         foreach (var tr in estadosEnTransiciones)
@@ -262,9 +267,9 @@
         }
 
         if (lineasFormulas.Count == 0)
-            return new ValidacionResultado(false, "Error de validacion: debe existir al menos una transicion δ.", [], []);
+            return new ValidacionResultado(false, "Error de validacion: debe existir al menos una transicion δ.", [], [], []);
 
-        return new ValidacionResultado(true, "", lineasFormalizacion, lineasFormulas);
+        return new ValidacionResultado(true, "", lineasFormalizacion, lineasFormulas, comentarios);
     }
 
     // Extrae los elementos separados por coma dentro de llaves {...}.
@@ -333,7 +338,8 @@
             false,
             $"Error en linea {numLinea} [{lineaOriginal.Trim()}]: {motivo}",
             [],
-            []
+            [],
+                []
         );
     }
 }
