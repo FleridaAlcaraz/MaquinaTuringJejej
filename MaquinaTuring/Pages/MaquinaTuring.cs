@@ -55,7 +55,7 @@ namespace Formalizacion;
         // Valida cada carácter de la cadena de entrada frente al alfabeto E.
         foreach (char c in textoEntrada)
         {
-            if (!MaquinaTuringFormalizacion.E.Contains(c.ToString()))
+            if (!MaquinaTuringFormalizacion.E.Contains(c.ToString()) && c.ToString() != MaquinaTuringFormalizacion.B)
             {
                 MensajeResultado = $"ENTRADA CON CARACTERES INEXISTENTES EN LA MAQUINA DE TURING ('{c}').";
                 return;

@@ -250,8 +250,8 @@
         if (string.IsNullOrEmpty(blanco))
             return new ValidacionResultado(false, "Error de validacion: falta la definicion de B.", [], [], []);
 
-        if (sigma.Contains(blanco) || t.Contains(blanco))
-            return new ValidacionResultado(false, $"Error de validacion: el simbolo blanco B ('{blanco}') no puede pertenecer a Σ ni a T.", [], [], []);
+        //if (sigma.Contains(blanco) || t.Contains(blanco))
+        //    return new ValidacionResultado(false, $"Error de validacion: el simbolo blanco B ('{blanco}') no puede pertenecer a Σ ni a T.", [], [], []);
 
         if (f is null || f.Any(estadoFinal => !q.Contains(estadoFinal)))
             return new ValidacionResultado(false, "Error de validacion: F debe existir y todos sus estados deben pertenecer a Q.", [], [], []);
