@@ -105,6 +105,7 @@
             }
             // Unimos las líneas de formalización y fórmulas en un solo string para mostrarlas en la table
             Datos.Alfabeto = string.Join("\n", lineasFormalizacion);
+            Console.WriteLine(Datos.Alfabeto);
             Datos.Formulas = string.Join("\n", lineasFormulas);
 
             formalizacion.GuardarFormalizacion(Datos.Alfabeto, Datos.Formulas);
