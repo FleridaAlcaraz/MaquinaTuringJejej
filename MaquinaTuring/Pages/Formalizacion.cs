@@ -81,7 +81,6 @@ namespace Formalizacion
 
                 foreach (string linea in formulas.Split(['\r', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)) {
                     if (linea.StartsWith("δ"))
-                        Console.WriteLine("LINEA TRANSICION: " + linea);
                         Transiciones.Add(ExtraerTransiciones(linea));
                 }
             }
@@ -99,11 +98,9 @@ namespace Formalizacion
             string limpio = partes[1].Trim().Trim('{', '}');
             //va recorriendo dependiendo de las comas
             // y añadinedo a la lista el elemento que sea
-            Console.WriteLine("ELEMENTOS:");
             foreach (string elemento in limpio.Split(','))
             {
                 string item = elemento.Trim();
-                Console.WriteLine(item);
                 if (item.Length > 0)
                     resultado.Add(item);
             }
@@ -122,10 +119,7 @@ namespace Formalizacion
             //va recorriendo dependiendo de las comas
             // y añadinedo a la lista el elemento que sea
             List<String> strItems = new List<string>(limpio.Split(',', '='));
-            Console.WriteLine("TRANSICIONES:");
-            foreach (string item in strItems) {
-                Console.WriteLine(item);
-            }
+
             transicion.EstadoActual = strItems[0].Trim();
             transicion.SimboloEntrada = strItems[1].Trim();
             transicion.EstadoSiguiente = strItems[2].Trim();
