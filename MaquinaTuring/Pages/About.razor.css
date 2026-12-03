@@ -1,0 +1,70 @@
+﻿.about-wrapper {
+    min-height: 100vh;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 1.5rem;
+    background: radial-gradient(circle at top, #133826 0%, #091d13 70%, #05110b 100%);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.about-card {
+    width: 100%;
+    max-width: 520px;
+    background-color: #0e291c;
+    border: 1px solid #235c3f;
+    border-radius: 16px;
+    padding: 2rem 2.25rem;
+    color: #e8f5ee;
+    box-shadow: 0 20px 45px rgba(0, 0, 0, 0.55);
+}
+
+    .about-card h1 {
+        margin: 0 0 1.25rem 0;
+        font-size: 2rem;
+        font-weight: 700;
+        text-align: center;
+        color: #6ee7a8;
+        letter-spacing: 0.5px;
+    }
+
+.meta {
+    margin: 0.5rem 0;
+    font-size: 1rem;
+    color: #c5e3d3;
+}
+
+    .meta strong {
+        color: #ffffff;
+    }
+
+.integrantes-list {
+    list-style: none;
+    margin: 1rem 0 1.5rem 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+    .integrantes-list li {
+        background-color: #153b29;
+        border-left: 4px solid #34b374;
+        border-radius: 8px;
+        padding: 0.6rem 0.9rem;
+        font-size: 0.96rem;
+        color: #f0fbf5;
+        transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+
+        .integrantes-list li:hover {
+            background-color: #1c4d35;
+            transform: translateX(4px);
+        }
+
+.footer-info {
+    margin-top: 1.25rem;
+    padding-top: 1rem;
+    border-top: 1px solid rgba(110, 231, 168, 0.2);
+}
